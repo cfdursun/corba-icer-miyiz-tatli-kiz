@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sana bir teklifim var 🍲</title>
+<meta property="og:title" content="Sana bir teklifim var 🍲">
+<meta property="og:description" content="Küçük bir sorum var, bir bakar mısın?">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: linear-gradient(135deg, #ffd6e0 0%, #ffe9c9 50%, #d9f0ff 100%);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; overflow: hidden; color: #4a2f3a;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card {
+    background: rgba(255,255,255,.88); backdrop-filter: blur(6px);
+    border-radius: 28px; padding: 36px 28px 32px; width: 100%; max-width: 460px;
+    text-align: center; box-shadow: 0 20px 50px rgba(160, 80, 110, .25);
+    animation: pop .5s ease;
+  }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .emoji { font-size: 64px; line-height: 1; margin-bottom: 10px; }
+  h1 { font-size: 1.55rem; margin: 0 0 8px; line-height: 1.3; }
+  p.sub { margin: 0 0 24px; color: #8a6573; min-height: 1.4em; }
+  .buttons { display: flex; gap: 14px; justify-content: center; align-items: center; min-height: 56px; }
+  button, select {
+    font: inherit; font-size: 1.1rem; border: 0; border-radius: 999px;
+    padding: 14px 28px; cursor: pointer; transition: transform .12s, box-shadow .12s;
+  }
+  .yes { background: linear-gradient(135deg, #ff6f91, #ff9671); color: #fff; box-shadow: 0 6px 16px rgba(255,111,145,.45); font-weight: 600; }
+  .yes:hover { transform: scale(1.06); }
+  .yes:active { transform: scale(.97); }
+  .no { background: #e9e1e4; color: #6b5560; transition: left .18s ease-out, top .18s ease-out; z-index: 10; touch-action: none; }
+  .no.fled { position: fixed; }
+  select { background: #fff; border: 2px solid #ffc1cf; color: #4a2f3a; width: 100%; margin-bottom: 18px; appearance: none; text-align-last: center; }
+  .yes:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .summary { text-align: left; background: #fff4f7; border-radius: 16px; padding: 14px 18px; margin: 0 0 20px; line-height: 1.9; }
+  a.share { display: inline-block; text-decoration: none; }
+  .dots { margin-top: 22px; color: #d9a9b8; letter-spacing: 6px; font-size: .8rem; }
+  .fall { position: fixed; top: -40px; font-size: 28px; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+<main class="card" id="card"></main>
+
+<script>
+const STEPS = [
+  { emoji: "🍲", q: "Bugün çorba içer miyiz?",
+    options: [{ label: "Evet 💚", ok: true }, { label: "Hayır", ok: false }] },
+  { emoji: "🥣", q: "Kellepaça mı, mercimek mi olsun?",
+    options: [{ label: "Kellepaça 🍖", ok: true, value: "Kellepaça" }, { label: "Mercimek", ok: false }] },
+  { emoji: "☕", q: "Üstüne kahve mi içilsin, yoksa ıhlamur mu?",
+    options: [{ label: "Kahve", ok: false }, { label: "Ihlamur 🌿", ok: true, value: "Ihlamur" }] },
+];
+
+const TAUNTS = [
+  "Yakalayamadın 😏", "Biraz daha hızlı ol 😄", "Ona basamazsın 🙈", "Neredeyse! …yok 😂",
+  "Hayır diye bir seçenek yok 🤭", "Doğru butona bas lütfen 💚", "Bu buton çekingen biraz 🐇",
+];
+
+const card = document.getElementById("card");
+const answers = {};
+let runaway = null;
+let flees = 0;
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function clearRunaway() {
+  runaway?.btn.remove();
+  runaway = null;
+}
+
+function showStep(i) {
+  clearRunaway();
+  const step = STEPS[i];
+  const taunt = el("p", { className: "sub" });
+  const row = el("div", { className: "buttons" });
+
+  step.options.forEach(opt => {
+    const btn = el("button", { className: opt.ok ? "yes" : "no", textContent: opt.label });
+    if (opt.ok) {
+      btn.onclick = () => {
+        if (opt.value) answers[i] = opt.value;
+        i + 1 < STEPS.length ? showStep(i + 1) : showTimeStep();
+      };
+    } else {
+      setupRunaway(btn, taunt);
+    }
+    row.append(btn);
+  });
+
+  card.replaceChildren(
+    el("div", { className: "emoji", textContent: step.emoji }),
+    el("h1", { textContent: step.q }),
+    taunt, row,
+    el("div", { className: "dots", textContent: "●".repeat(i + 1) + "○".repeat(STEPS.length - i) })
+  );
+}
+
+function setupRunaway(btn, tauntEl) {
+  const placeholder = el("span");
+  let placed = false;
+
+  const flee = (px, py) => {
+    const r = btn.getBoundingClientRect();
+    if (!placed) {
+      placeholder.style.cssText = `display:inline-block;width:${r.width}px;height:${r.height}px`;
+      btn.before(placeholder);
+      btn.style.width = r.width + "px";
+      btn.style.left = r.left + "px";
+      btn.style.top = r.top + "px";
+      btn.classList.add("fled");
+      // .card'daki backdrop-filter fixed konumlamayı karta bağlıyor; ekrana göre konumlanması için body'ye taşı
+      document.body.append(btn);
+      placed = true;
+    }
+    const yes = card.querySelector(".yes").getBoundingClientRect();
+    const w = r.width, h = r.height, m = 12;
+    const vw = document.documentElement.clientWidth, vh = window.visualViewport?.height ?? window.innerHeight;
+    const maxX = vw - w - m, maxY = vh - h - m;
+    const cx = px ?? r.left + w / 2, cy = py ?? r.top + h / 2;
+    let best = null, bestD = -1;
+    for (let n = 0; n < 40; n++) {
+      const x = m + Math.random() * Math.max(0, maxX - m);
+      const y = m + Math.random() * Math.max(0, maxY - m);
+      const overlapsYes = x < yes.right + 24 && x + w > yes.left - 24 && y < yes.bottom + 24 && y + h > yes.top - 24;
+      const d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+      if (overlapsYes) continue;
+      if (d > 180) { best = { x, y }; break; }
+      if (d > bestD) { bestD = d; best = { x, y }; }
+    }
+    if (!best) best = { x: m, y: m };
+    btn.style.left = best.x + "px";
+    btn.style.top = best.y + "px";
+    tauntEl.textContent = TAUNTS[flees++ % TAUNTS.length];
+  };
+
+  const stop = e => { e.preventDefault(); e.stopPropagation(); flee(e.clientX, e.clientY); };
+  btn.addEventListener("pointerenter", stop);
+  btn.addEventListener("pointerdown", stop);
+  btn.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+  btn.addEventListener("click", stop);
+  btn.addEventListener("focus", () => { btn.blur(); flee(); });
+  btn.tabIndex = -1;
+
+  runaway = { btn, flee };
+}
+
+// Fare/parmak butona yaklaşınca da kaçsın
+function nearRunaway(e) {
+  if (!runaway) return;
+  const r = runaway.btn.getBoundingClientRect();
+  const pad = 70;
+  if (e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad) {
+    runaway.flee(e.clientX, e.clientY);
+  }
+}
+document.addEventListener("pointermove", nearRunaway);
+document.addEventListener("pointerdown", nearRunaway);
+
+function showTimeStep() {
+  clearRunaway();
+  const select = el("select", {}, el("option", { value: "", textContent: "Bir saat seç…" }));
+  for (let m = 17 * 60; m <= 24 * 60; m += 30) {
+    const t = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    select.append(el("option", { value: t, textContent: t }));
+  }
+  const ok = el("button", { className: "yes", textContent: "Tamam 💌", disabled: true });
+  select.onchange = () => { ok.disabled = !select.value; };
+  ok.onclick = () => { answers.time = select.value; showResult(); };
+
+  card.replaceChildren(
+    el("div", { className: "emoji", textContent: "🕔" }),
+    el("h1", { textContent: "Saat kaçta buluşalım?" }),
+    el("p", { className: "sub", textContent: "Sana uyan saati seç" }),
+    select,
+    el("div", { className: "buttons" }, ok),
+    el("div", { className: "dots", textContent: "●●●●" })
+  );
+}
+
+function showResult() {
+  const msg = `Çorba içmeye geliyorum! 🍲 ${answers[1]} olsun, üstüne ${answers[2].toLocaleLowerCase("tr")} 🌿 Saat ${answers.time}'de buluşuyoruz 😊`;
+  const share = el("a", {
+    className: "share yes", textContent: "Cevabı gönder 💬",
+    href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener",
+  });
+  share.style.cssText = "padding:14px 28px;border-radius:999px";
+
+  card.replaceChildren(
+    el("div", { className: "emoji", textContent: "🎉" }),
+    el("h1", { textContent: "Harika, anlaştık!" }),
+    el("p", { className: "sub", textContent: "Bugünün planı hazır" }),
+    el("div", { className: "summary" },
+      "🍲 Çorba: ", el("b", { textContent: answers[1] }), el("br"),
+      "🌿 Üstüne: ", el("b", { textContent: answers[2] }), el("br"),
+      "🕔 Saat: ", el("b", { textContent: answers.time })),
+    share
+  );
+  confetti();
+}
+
+function confetti() {
+  const items = ["🍲", "💚", "✨", "🌿", "💖", "🥣"];
+  for (let i = 0; i < 40; i++) {
+    const s = el("span", { className: "fall", textContent: items[i % items.length] });
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.animationDuration = 2.5 + Math.random() * 3 + "s";
+    s.style.animationDelay = Math.random() * 1.5 + "s";
+    document.body.append(s);
+    setTimeout(() => s.remove(), 8000);
+  }
+}
+
+showStep(0);
+</script>
+</body>
+</html>
