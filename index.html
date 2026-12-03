@@ -79,21 +79,31 @@
 <main class="card" id="card"></main>
 
 <script>
-const STEPS = [
-  { emoji: "🍲", q: "Bugün çorba içer miyiz?",
+// ok:true -> tıklanabilir, next -> sıradaki adım; ok:false -> kaçan cevap
+const FLEE = labels => labels.map(label => ({ label, ok: false }));
+const STEPS = {
+  soup: { emoji: "🍲", q: "Bugün çorba içer miyiz?", pos: 1, total: 4,
     options: [
-      { label: "Evet 💚", ok: true },
-      { label: "Hayır", ok: false },
-      { label: "Fıttırım var", ok: false },
-      { label: "Başka işim var", ok: false },
-      { label: "Ben Jamaika'ya taşındım sorry", ok: false },
-      { label: "Dansa gidicem bugün", ok: false },
+      { label: "Evet 💚", ok: true, next: "meat", key: "plan", value: "soup" },
+      ...FLEE(["Hayır", "Fıttırım var", "Başka işim var", "Ben Jamaika'ya taşındım sorry"]),
+      { label: "Dansa gidicem bugün", ok: true, next: "kadikoy", key: "plan", value: "dance" },
     ] },
-  { emoji: "🥣", q: "Kellepaça mı, mercimek mi olsun?",
-    options: [{ label: "Kellepaça 🍖", ok: true, value: "Kellepaça" }, { label: "Mercimek", ok: false }] },
-  { emoji: "☕", q: "Üstüne kahve mi içilsin, yoksa ıhlamur mu?",
-    options: [{ label: "Kahve", ok: false }, { label: "Ihlamur 🌿", ok: true, value: "Ihlamur" }] },
-];
+  meat: { emoji: "🥣", q: "Kellepaça mı, mercimek mi olsun?", pos: 2, total: 4,
+    options: [{ label: "Kellepaça 🍖", ok: true, next: "drink", key: "meat", value: "Kellepaça" }, ...FLEE(["Mercimek"])] },
+  drink: { emoji: "☕", q: "Üstüne kahve mi içilsin, yoksa ıhlamur mu?", pos: 3, total: 4,
+    options: [...FLEE(["Kahve"]), { label: "Ihlamur 🌿", ok: true, next: "time", key: "drink", value: "Ihlamur" }] },
+  kadikoy: { emoji: "🌆", q: "Kadıköy'de bir şeyler yapalım mı?", pos: 2, total: 3,
+    options: [
+      { label: "Olur, ben kalın giyinirim 🧣", ok: true, next: "time" },
+      ...FLEE(["Hava çok soğuk", "Ben minnoj biy kıjım şoğukta yapamam", "Ben Gayim", "Nerde o eski Kadıköy", "Beşiktaşın maçı vardı bugün"]),
+    ] },
+};
+
+// saat seçimi: çorba akışında buluşma saati, dans akışında dans çıkış saati
+const TIME_STEPS = {
+  soup: { q: "Saat kaçta buluşalım?", sub: "Sana uyan saati seç", total: 4 },
+  dance: { q: "Danstan kaçta çıkıyorsun?", sub: "Çıkış saatini seç, ben hazır olurum", total: 3 },
+};
 
 const TAUNTS = [
   "Yakalayamadın 😏", "Biraz daha hızlı ol 😄", "Ona basamazsın 🙈", "Neredeyse! …yok 😂",
@@ -116,9 +126,10 @@ function clearRunaway() {
   runaways = [];
 }
 
-function showStep(i) {
+function showStep(id) {
+  if (id === "time") return showTimeStep();
   clearRunaway();
-  const step = STEPS[i];
+  const step = STEPS[id];
   const taunt = el("p", { className: "sub" });
   const row = el("div", { className: "buttons" });
 
@@ -126,8 +137,8 @@ function showStep(i) {
     const btn = el("button", { className: opt.ok ? "yes" : "no", textContent: opt.label });
     if (opt.ok) {
       btn.onclick = () => {
-        if (opt.value) answers[i] = opt.value;
-        i + 1 < STEPS.length ? showStep(i + 1) : showTimeStep();
+        if (opt.key) answers[opt.key] = opt.value;
+        showStep(opt.next);
       };
     } else {
       setupRunaway(btn, taunt);
@@ -139,7 +150,7 @@ function showStep(i) {
     el("div", { className: "emoji", textContent: step.emoji }),
     el("h1", { textContent: step.q }),
     taunt, row,
-    el("div", { className: "dots", textContent: "●".repeat(i + 1) + "○".repeat(STEPS.length - i) })
+    el("div", { className: "dots", textContent: "●".repeat(step.pos) + "○".repeat(step.total - step.pos) })
   );
 }
 
@@ -209,10 +220,11 @@ document.addEventListener("pointerdown", nearRunaway);
 
 function showTimeStep() {
   clearRunaway();
+  const t = TIME_STEPS[answers.plan];
   const select = el("select", {}, el("option", { value: "", textContent: "Bir saat seç…" }));
   for (let m = 17 * 60; m <= 24 * 60; m += 30) {
-    const t = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-    select.append(el("option", { value: t, textContent: t }));
+    const hhmm = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    select.append(el("option", { value: hhmm, textContent: hhmm }));
   }
   const ok = el("button", { className: "yes", textContent: "Tamam 💌", disabled: true });
   select.onchange = () => { ok.disabled = !select.value; };
@@ -220,31 +232,40 @@ function showTimeStep() {
 
   card.replaceChildren(
     el("div", { className: "emoji", textContent: "🕔" }),
-    el("h1", { textContent: "Saat kaçta buluşalım?" }),
-    el("p", { className: "sub", textContent: "Sana uyan saati seç" }),
+    el("h1", { textContent: t.q }),
+    el("p", { className: "sub", textContent: t.sub }),
     select,
     el("div", { className: "buttons" }, ok),
-    el("div", { className: "dots", textContent: "●●●●" })
+    el("div", { className: "dots", textContent: "●".repeat(t.total) })
   );
 }
 
 function showResult() {
-  const msg = `Çorba içmeye geliyorum! 🍲 ${answers[1]} olsun, üstüne ${answers[2].toLocaleLowerCase("tr")} 🌿 Saat ${answers.time}'de buluşuyoruz 😊`;
+  const dance = answers.plan === "dance";
+  const msg = dance
+    ? `Dansa gidiyorum ama sonrasında Kadıköy'de buluşuyoruz! 💃 Danstan saat ${answers.time}'da çıkıyorum, kalın giyineceğim 🧣😊`
+    : `Çorba içmeye geliyorum! 🍲 ${answers.meat} olsun, üstüne ${answers.drink.toLocaleLowerCase("tr")} 🌿 Saat ${answers.time}'da buluşuyoruz 😊`;
   const share = el("a", {
     className: "share yes", textContent: "Cevabı gönder 💬",
     href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener",
   });
   share.style.cssText = "padding:14px 28px;border-radius:999px";
 
+  const summary = dance
+    ? el("div", { className: "summary" },
+        "💃 Plan: ", el("b", { textContent: "Dans sonrası Kadıköy" }), el("br"),
+        "🕔 Dans çıkışı: ", el("b", { textContent: answers.time }))
+    : el("div", { className: "summary" },
+        "🍲 Çorba: ", el("b", { textContent: answers.meat }), el("br"),
+        "🌿 Üstüne: ", el("b", { textContent: answers.drink }), el("br"),
+        "🕔 Saat: ", el("b", { textContent: answers.time }));
+
   document.getElementById("pair").classList.add("hide");
   card.replaceChildren(
     el("div", { className: "polaroid" }, el("img", { src: "img/together.jpg", alt: "" })),
     el("h1", { className: "win-title", textContent: "Harika, anlaştık! 🎉" }),
     el("p", { className: "sub", textContent: "Bugünün planı hazır" }),
-    el("div", { className: "summary" },
-      "🍲 Çorba: ", el("b", { textContent: answers[1] }), el("br"),
-      "🌿 Üstüne: ", el("b", { textContent: answers[2] }), el("br"),
-      "🕔 Saat: ", el("b", { textContent: answers.time })),
+    summary,
     share
   );
   confetti();
@@ -310,7 +331,7 @@ function confetti() {
   })(t0);
 }
 
-showStep(0);
+showStep("soup");
 </script>
 </body>
 </html>
