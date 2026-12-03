@@ -13,8 +13,8 @@
   body {
     font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     background: linear-gradient(135deg, #ffd6e0 0%, #ffe9c9 50%, #d9f0ff 100%);
-    display: flex; align-items: center; justify-content: center;
-    padding: 16px; overflow: hidden; color: #4a2f3a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: 16px; overflow-x: hidden; color: #4a2f3a;
     -webkit-tap-highlight-color: transparent;
   }
   .card {
@@ -35,24 +35,59 @@
   .yes { background: linear-gradient(135deg, #ff6f91, #ff9671); color: #fff; box-shadow: 0 6px 16px rgba(255,111,145,.45); font-weight: 600; }
   .yes:hover { transform: scale(1.06); }
   .yes:active { transform: scale(.97); }
-  .no { background: #e9e1e4; color: #6b5560; transition: left .18s ease-out, top .18s ease-out; z-index: 10; touch-action: none; }
+  .no { background: #e9e1e4; color: #6b5560; transition: left .18s ease-out, top .18s ease-out; z-index: 10; touch-action: none; animation: wobble .3s linear infinite; white-space: nowrap; font-size: min(1.1rem, 4.2vw); padding: 14px min(28px, 5vw); }
   .no.fled { position: fixed; }
+  .buttons { flex-wrap: wrap; }
+  @keyframes wobble {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    20% { transform: translate(-1px, 1px) rotate(-1deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    60% { transform: translate(-1px, 0) rotate(-.6deg); }
+    80% { transform: translate(1px, 1px) rotate(.6deg); }
+  }
   select { background: #fff; border: 2px solid #ffc1cf; color: #4a2f3a; width: 100%; margin-bottom: 18px; appearance: none; text-align-last: center; }
   .yes:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
   .summary { text-align: left; background: #fff4f7; border-radius: 16px; padding: 14px 18px; margin: 0 0 20px; line-height: 1.9; }
   a.share { display: inline-block; text-decoration: none; }
   .dots { margin-top: 22px; color: #d9a9b8; letter-spacing: 6px; font-size: .8rem; }
-  .fall { position: fixed; top: -40px; font-size: 28px; pointer-events: none; animation: fall linear forwards; }
-  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+  .pair { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 460px; padding: 0 6px; animation: pop .5s ease; }
+  .pair.hide { display: none; }
+  .avatar { width: min(88px, 22vw); height: min(88px, 22vw); border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 8px 20px rgba(160, 80, 110, .3); flex: none; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.6); }
+  .avatar.her img { object-position: 50% 29%; transform-origin: 65% 50%; }
+  .avatar.me img { object-position: 50% 60%; transform-origin: 66% 50%; }
+  .cats { display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .cats img { width: min(78px, 17vw); height: auto; animation: sway 1.6s ease-in-out infinite alternate; }
+  .cats img:nth-child(2) { animation-delay: -.8s; }
+  @keyframes sway { from { transform: rotate(-6deg) translateY(0); } to { transform: rotate(6deg) translateY(-4px); } }
+  .polaroid { background: #fff; padding: 10px 10px 14px; border-radius: 10px; box-shadow: 0 12px 28px rgba(160, 80, 110, .35); transform: rotate(-2deg); margin: 0 auto 18px; width: min(78%, 300px); animation: photoIn .9s cubic-bezier(.2, 1.4, .4, 1); }
+  .polaroid img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 78%; display: block; border-radius: 4px; }
+  @keyframes photoIn { from { transform: scale(.2) rotate(-14deg); opacity: 0; } to { transform: scale(1) rotate(-2deg); opacity: 1; } }
+  .win-title { animation: bounce 1s ease .3s both; }
+  @keyframes bounce { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+  canvas.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+  .rise { position: fixed; bottom: -40px; font-size: 26px; pointer-events: none; z-index: 40; animation: rise linear forwards; }
+  @keyframes rise { to { transform: translateY(-110vh) rotate(25deg); opacity: 0; } }
 </style>
 </head>
 <body>
+<header class="pair" id="pair">
+  <div class="avatar her"><img src="img/her.jpg" alt=""></div>
+  <div class="cats"><img src="img/cats.png" alt=""><img src="img/cat.png" alt=""></div>
+  <div class="avatar me"><img src="img/me.jpg" alt=""></div>
+</header>
 <main class="card" id="card"></main>
 
 <script>
 const STEPS = [
   { emoji: "🍲", q: "Bugün çorba içer miyiz?",
-    options: [{ label: "Evet 💚", ok: true }, { label: "Hayır", ok: false }] },
+    options: [
+      { label: "Evet 💚", ok: true },
+      { label: "Hayır", ok: false },
+      { label: "Fıttırım var", ok: false },
+      { label: "Başka işim var", ok: false },
+      { label: "Ben Jamaika'ya taşındım sorry", ok: false },
+    ] },
   { emoji: "🥣", q: "Kellepaça mı, mercimek mi olsun?",
     options: [{ label: "Kellepaça 🍖", ok: true, value: "Kellepaça" }, { label: "Mercimek", ok: false }] },
   { emoji: "☕", q: "Üstüne kahve mi içilsin, yoksa ıhlamur mu?",
@@ -66,7 +101,7 @@ const TAUNTS = [
 
 const card = document.getElementById("card");
 const answers = {};
-let runaway = null;
+let runaways = [];
 let flees = 0;
 
 function el(tag, props = {}, ...children) {
@@ -76,8 +111,8 @@ function el(tag, props = {}, ...children) {
 }
 
 function clearRunaway() {
-  runaway?.btn.remove();
-  runaway = null;
+  runaways.forEach(r => r.btn.remove());
+  runaways = [];
 }
 
 function showStep(i) {
@@ -116,7 +151,6 @@ function setupRunaway(btn, tauntEl) {
     if (!placed) {
       placeholder.style.cssText = `display:inline-block;width:${r.width}px;height:${r.height}px`;
       btn.before(placeholder);
-      btn.style.width = r.width + "px";
       btn.style.left = r.left + "px";
       btn.style.top = r.top + "px";
       btn.classList.add("fled");
@@ -124,7 +158,10 @@ function setupRunaway(btn, tauntEl) {
       document.body.append(btn);
       placed = true;
     }
-    const yes = card.querySelector(".yes").getBoundingClientRect();
+    const blocked = [
+      [card.querySelector(".yes").getBoundingClientRect(), 24],
+      ...runaways.filter(o => o.btn !== btn && o.btn.classList.contains("fled")).map(o => [o.btn.getBoundingClientRect(), 8]),
+    ];
     const w = r.width, h = r.height, m = 12;
     const vw = document.documentElement.clientWidth, vh = window.visualViewport?.height ?? window.innerHeight;
     const maxX = vw - w - m, maxY = vh - h - m;
@@ -133,9 +170,9 @@ function setupRunaway(btn, tauntEl) {
     for (let n = 0; n < 40; n++) {
       const x = m + Math.random() * Math.max(0, maxX - m);
       const y = m + Math.random() * Math.max(0, maxY - m);
-      const overlapsYes = x < yes.right + 24 && x + w > yes.left - 24 && y < yes.bottom + 24 && y + h > yes.top - 24;
+      const overlaps = blocked.some(([b, p]) => x < b.right + p && x + w > b.left - p && y < b.bottom + p && y + h > b.top - p);
       const d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
-      if (overlapsYes) continue;
+      if (overlaps) continue;
       if (d > 180) { best = { x, y }; break; }
       if (d > bestD) { bestD = d; best = { x, y }; }
     }
@@ -153,16 +190,17 @@ function setupRunaway(btn, tauntEl) {
   btn.addEventListener("focus", () => { btn.blur(); flee(); });
   btn.tabIndex = -1;
 
-  runaway = { btn, flee };
+  runaways.push({ btn, flee });
 }
 
 // Fare/parmak butona yaklaşınca da kaçsın
 function nearRunaway(e) {
-  if (!runaway) return;
-  const r = runaway.btn.getBoundingClientRect();
   const pad = 70;
-  if (e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad) {
-    runaway.flee(e.clientX, e.clientY);
+  for (const { btn, flee } of runaways) {
+    const r = btn.getBoundingClientRect();
+    if (e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad) {
+      flee(e.clientX, e.clientY);
+    }
   }
 }
 document.addEventListener("pointermove", nearRunaway);
@@ -197,9 +235,10 @@ function showResult() {
   });
   share.style.cssText = "padding:14px 28px;border-radius:999px";
 
+  document.getElementById("pair").classList.add("hide");
   card.replaceChildren(
-    el("div", { className: "emoji", textContent: "🎉" }),
-    el("h1", { textContent: "Harika, anlaştık!" }),
+    el("div", { className: "polaroid" }, el("img", { src: "img/together.jpg", alt: "" })),
+    el("h1", { className: "win-title", textContent: "Harika, anlaştık! 🎉" }),
     el("p", { className: "sub", textContent: "Bugünün planı hazır" }),
     el("div", { className: "summary" },
       "🍲 Çorba: ", el("b", { textContent: answers[1] }), el("br"),
@@ -211,15 +250,63 @@ function showResult() {
 }
 
 function confetti() {
-  const items = ["🍲", "💚", "✨", "🌿", "💖", "🥣"];
-  for (let i = 0; i < 40; i++) {
-    const s = el("span", { className: "fall", textContent: items[i % items.length] });
-    s.style.left = Math.random() * 100 + "vw";
-    s.style.animationDuration = 2.5 + Math.random() * 3 + "s";
-    s.style.animationDelay = Math.random() * 1.5 + "s";
+  const cv = el("canvas", { className: "confetti" });
+  document.body.append(cv);
+  const ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr;
+  const colors = ["#ff6f91", "#ff9671", "#ffc75f", "#f9f871", "#2ec4b6", "#845ec2", "#4d96ff"];
+  const emojis = ["💚", "❤️", "🍲", "✨", "🌿"];
+  const parts = [];
+
+  const burst = (x, y, n, a0, a1, speed = 1) => {
+    for (let i = 0; i < n; i++) {
+      const a = a0 + Math.random() * (a1 - a0), v = (7 + Math.random() * 11) * dpr * speed;
+      parts.push({
+        x: x * dpr, y: y * dpr, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        rot: Math.random() * 6.3, vr: (Math.random() - .5) * .4, s: (6 + Math.random() * 7) * dpr,
+        color: colors[i % colors.length], emoji: Math.random() < .2 ? emojis[i % emojis.length] : null,
+      });
+    }
+  };
+
+  const h = innerHeight, w = innerWidth, PI = Math.PI;
+  const schedule = [
+    [0,    () => { burst(0, h, 60, -PI * .45, -PI * .2); burst(w, h, 60, -PI * .8, -PI * .55); }],
+    [450,  () => burst(w / 2, h * .35, 90, 0, PI * 2, .8)],
+    [1000, () => { burst(w * .2, h * .3, 60, 0, PI * 2, .7); burst(w * .8, h * .3, 60, 0, PI * 2, .7); }],
+    [1700, () => { burst(0, h, 50, -PI * .45, -PI * .2); burst(w, h, 50, -PI * .8, -PI * .55); }],
+    [2500, () => burst(w / 2, h * .4, 100, 0, PI * 2, .9)],
+  ];
+  schedule.forEach(([t, fn]) => setTimeout(fn, t));
+
+  // yükselen kalpler
+  for (let i = 0; i < 16; i++) {
+    const s = el("span", { className: "rise", textContent: ["💗", "💚", "💖"][i % 3] });
+    s.style.left = Math.random() * 95 + "vw";
+    s.style.animationDuration = 3 + Math.random() * 3 + "s";
+    s.style.animationDelay = Math.random() * 2.5 + "s";
     document.body.append(s);
-    setTimeout(() => s.remove(), 8000);
+    setTimeout(() => s.remove(), 9000);
   }
+
+  const t0 = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.vx *= .992; p.vy = p.vy * .992 + .28 * dpr;
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      if (p.y > H + 60 * dpr) { parts.splice(i, 1); continue; }
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      if (p.emoji) { ctx.font = `${p.s * 2}px serif`; ctx.fillText(p.emoji, 0, 0); }
+      else { ctx.fillStyle = p.color; ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .6); }
+      ctx.restore();
+    }
+    if (now - t0 < 3500 || parts.length) requestAnimationFrame(frame);
+    else cv.remove();
+  })(t0);
 }
 
 showStep(0);
